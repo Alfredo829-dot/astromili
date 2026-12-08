@@ -96,7 +96,9 @@ public final class ImageOps {
         if (denoise) src = boxDenoise(rgb, w, h, 0.35f);
         float[] black = new float[3];
         for (int k = 0; k < 3; k++) black[k] = percentile(src, k, blackP) * (sky ? 0.92f : 1f);
-        float white = percentile(src, -1, 0.9995f) - (black[0] + black[1] + black[2]) / 3f;
+        float top = percentile(src, -1, 0.9995f);
+        for (int k = 0; k < 3; k++) if (black[k] > 0.6f * top) black[k] = 0.6f * top; // escena muy clara: no la vuelvas negra
+        float white = top - (black[0] + black[1] + black[2]) / 3f;
         if (white < 8f) white = 8f;
         // estiramiento adaptativo: el fondo (mediana) queda ≈ 0.2; si la escena ya es clara casi no se estira
         if (stretch > 0) {

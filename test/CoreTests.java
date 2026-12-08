@@ -114,6 +114,9 @@ public class CoreTests {
         for (int i = 0; i < w * h; i++) { float v = 60 + 170f * (i % w) / w; bright[i * 3] = bright[i * 3 + 1] = bright[i * 3 + 2] = v; }
         int[] bd = ImageOps.develop(bright, w, h, true, false);
         check(((bd[w * h / 2] >> 8) & 255) < 250, "escena clara no se quema");
+        float[] sat = new float[w * h * 3]; Arrays.fill(sat, 255f);
+        int[] sd1 = ImageOps.develop(sat, w, h, false, false), sd2 = ImageOps.develop(sat, w, h, true, false);
+        check((sd1[100] & 255) > 200 && (sd2[100] & 255) > 200, "escena saturada no sale negra");
         System.out.println("[Foto normal]");
         float[] base = starField(w, h, 9, Transform.IDENTITY, 0f, false);
         float[] moved = new float[base.length];

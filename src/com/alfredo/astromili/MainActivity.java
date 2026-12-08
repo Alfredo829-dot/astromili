@@ -727,8 +727,10 @@ public class MainActivity extends Activity {
         });
     }
 
+    volatile boolean normalBusy;
     void doCancel() {
         cancel = true;
+        if (normalBusy) { statusTxt.setText("Deteniendo…"); return; }
         if (phase == P_LIGHT && stacked > 0) {
             // Cancelar a medias: se revela lo que ya se juntó
             cancel = false;
@@ -781,6 +783,7 @@ public class MainActivity extends Activity {
     }
 
     void processNormal() {
+        normalBusy = true;
         try {
             float[][] fr; synchronized (burst) { fr = burst.toArray(new float[0][]); burst.clear(); }
             int w = W, h = H;
@@ -794,10 +797,13 @@ public class MainActivity extends Activity {
             if (steps[1]) { setStage(1, 1); PhotoOps.recoverLight(img, w, h, 1f); setStage(1, 2); }
             if (cancel) { ui.post(this::endCapture); return; }
             // 3) Agranda con IA (por mosaicos)
-            int[] argb; int ow = w, oh = h; String aiTag = "";
+            int[] argb; int ow = w, oh = h; String aiTag = ""; boolean aiOff = !steps[2];
             if (steps[2]) {
                 setStage(2, 1);
-                int maxIn = srScale == 4 ? 1000 : 2000;
+                int maxIn = srScale == 4 ? 900 : 1600;
+                int dbg = getIntent().getIntExtra("sr_max", 0); if (dbg > 0) maxIn = dbg; // solo para pruebas
+                float[] base = img;
+                ui.post(() -> cancelBtn.setText("⏭  Saltar IA"));
                 int lw = w, lh = h;
                 if (Math.max(w, h) > maxIn) { double s = (double) maxIn / Math.max(w, h); lw = (int) (w * s); lh = (int) (h * s); img = PhotoOps.resize(img, w, h, lw, lh); }
                 final long t0 = SystemClock.elapsedRealtime();
@@ -810,25 +816,28 @@ public class MainActivity extends Activity {
                         return !cancel;
                     });
                 }
-                if (argb == null) { ui.post(this::endCapture); return; }
-                ow = lw * srScale; oh = lh * srScale; aiTag = " • Mejorada con IA (ESRGAN " + srScale + "x en el cel)";
-                img = null; setStage(2, 2);
+                ui.post(() -> cancelBtn.setText("✕  Cancelar"));
+                if (argb == null) { // saltó la IA: sigue con la foto real
+                    cancel = false; argb = PhotoOps.toArgb(base, w * h); aiOff = true; setStage(2, -1);
+                } else { ow = lw * srScale; oh = lh * srScale; aiTag = " • ESRGAN " + srScale + "x en el cel"; setStage(2, 2); }
+                img = null; base = null;
             } else { argb = PhotoOps.toArgb(img, w * h); img = null; }
             // 4) Afila
-            if (steps[3]) { setStage(3, 1); PhotoOps.sharpenMasked(argb, ow, oh, steps[2] ? 0.7f : 1.2f); setStage(3, 2); }
+            if (steps[3]) { setStage(3, 1); PhotoOps.sharpenMasked(argb, ow, oh, !aiOff ? 0.7f : 1.2f); setStage(3, 2); }
             // 5) Colorea y exporta
             setStage(4, steps[4] ? 1 : -1);
             if (steps[4]) PhotoOps.colorGrade(argb, 0.35f, 0.22f);
             Bitmap bmp = makeBitmap(argb, ow, oh, 1); argb = null;
-            String desc = (steps[2] ? "Mejorada con IA" : "Foto real, sin IA") + " • AstroMili Normal" + aiTag;
-            String name = "AstroMili_Normal_" + stamp() + (steps[2] ? "_IA" : "");
+            String desc = (!aiOff ? "Mejorada con IA" : "Foto real, sin IA") + " • AstroMili Normal" + aiTag;
+            String name = "AstroMili_Normal_" + stamp() + (!aiOff ? "_IA" : "");
             lastUri = Saver.save(this, bmp, name, false, desc);
             if (savePng) Saver.save(this, bmp, name, true, desc);
             if (steps[4]) setStage(4, 2);
             showResult(beforeBmp, bmp, "✅ Guardada en Galería › AstroCam (" + bmp.getWidth() + "×" + bmp.getHeight() + ")\n" + desc
                     + "\nDesliza la línea para comparar antes / después.");
         } catch (OutOfMemoryError e) { toast("Sin memoria. Prueba IA 4x o apaga un paso."); ui.post(this::endCapture);
-        } catch (Throwable e) { toast("Error: " + e.getMessage()); ui.post(this::endCapture); }
+        } catch (Throwable e) { toast("Error: " + e.getMessage()); ui.post(this::endCapture);
+        } finally { normalBusy = false; }
     }
 
     @Override protected void onDestroy() {
