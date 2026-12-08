@@ -1,0 +1,6 @@
+apk-out/
+third_party/
+*.apk
+*.idsig
+emu.log
+shots/
