@@ -98,6 +98,11 @@ public final class ImageOps {
         for (int k = 0; k < 3; k++) black[k] = percentile(src, k, blackP) * (sky ? 0.92f : 1f);
         float white = percentile(src, -1, 0.9995f) - (black[0] + black[1] + black[2]) / 3f;
         if (white < 8f) white = 8f;
+        // estiramiento adaptativo: el fondo (mediana) queda ≈ 0.2; si la escena ya es clara casi no se estira
+        if (stretch > 0) {
+            float med = (percentile(src, -1, 0.5f) - (black[0] + black[1] + black[2]) / 3f) / white;
+            stretch = adaptiveStretch(Math.max(0f, med), 0.2f, stretch);
+        }
         float norm = stretch > 0 ? (float) asinh(stretch) : 1f;
         int[] out = new int[n]; int[] c = new int[3];
         for (int i = 0; i < n; i++) {
@@ -114,6 +119,17 @@ public final class ImageOps {
         return out;
     }
 
+    /** Busca s en (0, max] tal que asinh(s*m)/asinh(s) ≈ target. */
+    public static float adaptiveStretch(float m, float target, float max) {
+        if (m <= 0f) return max;
+        if (m >= target) return 0.01f;
+        double lo = 0.01, hi = max;
+        if (asinh(hi * m) / asinh(hi) <= target) return max;
+        for (int i = 0; i < 40; i++) { double mid = (lo + hi) / 2; if (asinh(mid * m) / asinh(mid) < target) lo = mid; else hi = mid; }
+        return (float) ((lo + hi) / 2);
+    }
+
+    public static double asinhPub(double x) { return asinh(x); }
     static double asinh(double x) { return Math.log(x + Math.sqrt(x * x + 1)); }
 
     /** Suavizado 3x3 mezclado (reduce ruido de grano sin inventar nada). */

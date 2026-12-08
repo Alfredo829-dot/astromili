@@ -107,6 +107,13 @@ public class CoreTests {
         int[] wh = new int[2]; int[] rot = ImageOps.rotate(new int[]{1, 2, 3, 4, 5, 6}, 3, 2, 90, wh);
         check(wh[0] == 2 && wh[1] == 3 && rot[0] == 4 && rot[1] == 1, "rotación 90°");
 
+        float st = ImageOps.adaptiveStretch(0.02f, 0.2f, 6f);
+        check(st > 1f && Math.abs(ImageOps.asinhPub(st * 0.02f) / ImageOps.asinhPub(st) - 0.2) < 0.01 || st == 6f, "estiramiento adaptativo cielo oscuro (" + st + ")");
+        check(ImageOps.adaptiveStretch(0.6f, 0.2f, 6f) < 0.05f, "escena clara casi no se estira");
+        float[] bright = new float[w * h * 3];
+        for (int i = 0; i < w * h; i++) { float v = 60 + 170f * (i % w) / w; bright[i * 3] = bright[i * 3 + 1] = bright[i * 3 + 2] = v; }
+        int[] bd = ImageOps.develop(bright, w, h, true, false);
+        check(((bd[w * h / 2] >> 8) & 255) < 250, "escena clara no se quema");
         System.out.println("[Foto normal]");
         float[] base = starField(w, h, 9, Transform.IDENTITY, 0f, false);
         float[] moved = new float[base.length];

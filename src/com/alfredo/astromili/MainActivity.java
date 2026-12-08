@@ -568,10 +568,9 @@ public class MainActivity extends Activity {
     }};
 
     void beginCapture(int p) {
-        freeSlots = 2; inFlight = 0;
+        freeSlots = 2; inFlight = 0; phase = p;
         camH.post(() -> {
             try { session.stopRepeating(); } catch (Exception ignored) {}
-            phase = p;
             requestNext();
         });
     }
